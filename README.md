@@ -1,32 +1,37 @@
 # 🎸 Guitar Wood Preview
 
-See how a piece of wood will look on your guitar **before** you cut it.
+See how a piece of wood will look on **your** guitar — before you cut it.
 
-Photograph a board, pick the section you like, choose how the body is glued up
-(one-piece, bookmatch, slip-match, 4-piece), and preview it on a guitar body —
-with finish simulation, hardware overlays and side-by-side comparison.
+Extract your guitar's outline from a photo, pick the section of a board you like,
+and see it fitted to the body, optionally at **real-world scale** so the grain is
+sized exactly as it would appear on the finished instrument.
 
 Everything runs **entirely in your browser**. No server, no uploads — photos
 never leave your device.
 
-## Features
+## How it works
 
-- **Upload a wood photo** (or start with the built-in demo plank), rotate it,
-  and drag a selection box — movable, resizable and rotatable — over the part
-  of the grain you want to use.
-- **Glue-up layouts**: one-piece, bookmatch (mirrored halves — the classic
-  look), slip-match, and 4-piece quarter match, with visible seam lines.
-- **Guitar bodies**: Stratocaster, Telecaster and Les Paul outlines — plus a
-  **custom shape** mode that extracts the body silhouette from a photo of any
-  guitar (flood-fill background removal with an adjustable tolerance).
-- **Texture positioning**: zoom / rotate sliders, drag the preview to move the
-  grain, scroll to zoom.
-- **Finish simulation**: natural, amber, honey, tobacco burst, cherry burst,
-  trans red/blue/black, plus a gloss slider.
-- **Overlays**: schematic neck, pickguard, hardware and strings, on four
-  background colors.
-- **Compare & export**: save any number of variants to a side-by-side
-  comparison strip, and download the current preview as a PNG.
+1. **Wood photo** — upload a board (or use the built-in demo plank) and rotate
+   it. Drag a box over the grain you want. In **2-piece** mode you place two
+   boxes and arrange them independently.
+2. **Real-world scale** — enter your guitar's body width (electric bodies are
+   ~330 mm) and the real width of the board in the photo. Tick **Match
+   real-world scale** and the grain is sized true-to-life on the body.
+3. **Your guitar** — photograph the body straight-on, neck up, on a plain
+   contrasting background. The app removes the background (adjustable tolerance)
+   and you drag a **neck line** to where the neck meets the body, so the neck
+   isn't treated as part of the body. A neutral **sample body** is included if
+   you just want to experiment.
+4. **Arrange** — move (drag on the body), rotate, zoom (scroll) and flip each
+   wood piece horizontally or vertically. In 2-piece mode the body is split at a
+   draggable centre **seam**; the **Bookmatch** button mirrors piece 1 into
+   piece 2 for the classic book-matched look.
+5. **Finish** — natural, amber, honey, tobacco/cherry burst, trans red/blue/
+   black, plus a gloss slider and background colours.
+6. **Compare** — save previews to the comparison strip, then open the **A/B
+   viewer**: one preview fills the screen and the saved ones sit below,
+   numbered **1–9**. Press the matching number key to flip between them
+   instantly — ideal for quick A/B decisions.
 
 ## Run it locally
 
@@ -42,19 +47,16 @@ python3 -m http.server 8000
 ## Deploy to GitHub Pages
 
 1. Push this repository to GitHub.
-2. Go to **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, pick your
-   branch and the **/ (root)** folder, and save.
-4. The app will be live at `https://<user>.github.io/<repo>/` within a minute.
+2. **Settings → Pages → Build and deployment → Deploy from a branch.**
+3. Pick your branch and the **/ (root)** folder, and save.
+4. The app goes live at `https://<user>.github.io/<repo>/` within a minute.
 
 No build pipeline or Actions workflow is needed.
 
-## Tips for good results
+## Tips
 
-- Shoot the wood straight-on, in even light, and rotate the photo so the grain
-  runs the way you want.
-- For **bookmatch**, place the dashed line of the selection box where the seam
-  (and mirror line) should be.
-- For **custom shapes**, use a straight-on photo of the guitar body against a
-  plain, contrasting background, and tune the tolerance slider until the green
-  silhouette is clean.
+- Shoot both the wood and the guitar straight-on in even light.
+- For a **bookmatch**: pick a nice grain region, press **Bookmatch**, then
+  fine-tune the seam and each half's position.
+- Real scale needs both measurements to be right — measure your board's width
+  in the photo and your guitar's widest point.
