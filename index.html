@@ -4,86 +4,124 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Guitar Wood Preview</title>
-<meta name="description" content="See how a piece of wood will look on your guitar — upload a photo, pick a section, bookmatch it and preview it on a guitar body.">
+<meta name="description" content="See how a piece of wood will look on your own guitar — extract your guitar's shape from a photo, pick sections of a board, and preview them to real-world scale.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎸</text></svg>">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <header>
-  <h1>🎸 Guitar Wood Preview</h1>
-  <p>Photograph a board, pick the section you like, and see it on a guitar body.
-     Everything runs in your browser — photos never leave your device.</p>
+  <div class="headInner">
+    <h1>🎸 Guitar Wood Preview</h1>
+    <p>Extract your guitar's outline from a photo, pick the wood you like, and see it fitted —
+       to real-world scale. Everything runs in your browser; images never leave your device.</p>
+  </div>
 </header>
 
-<main>
-  <!-- ============ controls column ============ -->
-  <div class="controls">
+<div class="workspace">
+
+  <!-- ============ LEFT column : wood + scale ============ -->
+  <aside class="col col-left">
 
     <section>
       <h2><span class="step">1</span> Wood photo</h2>
       <div class="row">
         <button id="btnUpload" class="btn primary">Upload photo</button>
-        <button id="btnDemo" class="btn">Demo wood</button>
+        <button id="btnDemo" class="btn">Sample board</button>
         <span class="spacer"></span>
         <button id="btnRotL" class="btn icon" title="Rotate photo 90° left">⟲</button>
         <button id="btnRotR" class="btn icon" title="Rotate photo 90° right">⟳</button>
       </div>
       <input type="file" id="woodFile" accept="image/*" hidden>
+
+      <div class="row segmented" id="pieceCount">
+        <span class="segLabel">Pieces:</span>
+        <button class="seg active" data-pieces="1">1 piece</button>
+        <button class="seg" data-pieces="2">2 pieces</button>
+      </div>
+
       <canvas id="woodCanvas"></canvas>
-      <p class="hint">Drag the green box to choose a section · corners resize · knob rotates.
-         For bookmatch layouts the dashed line marks the future center seam.</p>
+      <p class="hint">Drag a box to pick a section · corners resize · knob rotates.
+        In 2-piece mode you place <b>two</b> boxes (blue &amp; amber) and arrange them
+        on the guitar separately.</p>
     </section>
 
     <section>
-      <h2><span class="step">2</span> Board layout</h2>
-      <div class="cards">
-        <button class="card" data-layout="one" title="A single solid piece">
-          <svg viewBox="0 0 48 60"><rect x="4" y="4" width="40" height="52" rx="3"/><path d="M8 16 q16 6 32 0 M8 30 q16 -6 32 0 M8 44 q16 6 32 0" class="grain"/></svg>
-          One-piece
-        </button>
-        <button class="card active" data-layout="book2" title="Two mirrored halves — the classic look">
-          <svg viewBox="0 0 48 60"><rect x="4" y="4" width="19" height="52" rx="2"/><rect x="25" y="4" width="19" height="52" rx="2"/><path d="M8 14 q8 8 12 22 M40 14 q-8 8 -12 22" class="grain"/></svg>
-          Bookmatch
-        </button>
-        <button class="card" data-layout="slip2" title="Two halves, same orientation (not mirrored)">
-          <svg viewBox="0 0 48 60"><rect x="4" y="4" width="19" height="52" rx="2"/><rect x="25" y="4" width="19" height="52" rx="2"/><path d="M8 14 q8 8 12 22 M29 14 q8 8 12 22" class="grain"/></svg>
-          Slip-match
-        </button>
-        <button class="card" data-layout="book4" title="Four quarters, mirrored both ways">
-          <svg viewBox="0 0 48 60"><rect x="4" y="4" width="19" height="25" rx="2"/><rect x="25" y="4" width="19" height="25" rx="2"/><rect x="4" y="31" width="19" height="25" rx="2"/><rect x="25" y="31" width="19" height="25" rx="2"/></svg>
-          4-piece
-        </button>
-      </div>
+      <h2><span class="step">2</span> Real-world scale</h2>
+      <label class="field">
+        <span>Guitar body width</span>
+        <span class="inputUnit"><input type="number" id="bodyWidth" value="330" min="150" max="600" step="1"> mm</span>
+      </label>
+      <label class="field">
+        <span>Board width in photo</span>
+        <span class="inputUnit"><input type="number" id="boardWidth" value="180" min="20" max="2000" step="1"> mm</span>
+      </label>
+      <label class="check big">
+        <input type="checkbox" id="matchScale"> Match real-world scale
+      </label>
+      <p class="hint" id="scaleReadout">Turn this on to size the grain exactly as it would appear
+        on the finished body. Set both measurements above first.</p>
     </section>
 
-    <section>
-      <h2><span class="step">3</span> Guitar</h2>
-      <div class="cards">
-        <button class="card active" data-model="strat">Stratocaster</button>
-        <button class="card" data-model="tele">Telecaster</button>
-        <button class="card" data-model="lp">Les Paul</button>
-        <button class="card" data-model="custom">Custom shape</button>
+  </aside>
+
+  <!-- ============ CENTER : fixed preview ============ -->
+  <main class="col-center">
+    <div id="previewWrap">
+      <canvas id="previewCanvas"></canvas>
+      <div id="emptyHint">
+        <div>
+          <div class="bigEmoji">🎸</div>
+          <p>Extract your guitar's shape from a photo to begin.</p>
+          <button id="btnGuitarPhotoEmpty" class="btn primary">📷 Upload a guitar photo</button>
+          <button id="btnDemoGuitar" class="btn">Use a sample body</button>
+        </div>
       </div>
+    </div>
+    <p class="hint previewHint">Drag on the body to slide the grain · scroll to zoom the active piece.</p>
+  </main>
+
+  <!-- ============ RIGHT column : guitar + arrange + finish + compare ============ -->
+  <aside class="col col-right">
+
+    <section>
+      <h2><span class="step">3</span> Your guitar</h2>
       <div class="row">
-        <button id="btnGuitarPhoto" class="btn small">📷 Extract shape from a guitar photo…</button>
+        <button id="btnGuitarPhoto" class="btn primary">📷 Extract from photo…</button>
+        <button id="btnDemoGuitar2" class="btn">Sample body</button>
       </div>
       <input type="file" id="guitarFile" accept="image/*" hidden>
-      <p class="hint">For custom shapes: use a straight-on photo of the guitar body against a plain,
-         contrasting background.</p>
+      <div id="guitarThumbWrap" style="display:none">
+        <canvas id="guitarThumb"></canvas>
+        <span class="hint" id="guitarDims"></span>
+      </div>
+      <p class="hint">Shoot the whole guitar straight-on, neck pointing up, against a plain
+        contrasting background. You'll mark where the neck starts — the neck stays as photographed,
+        only the body is re-skinned with wood.</p>
     </section>
 
     <section>
-      <h2>Texture position</h2>
-      <label class="slider">Zoom
-        <input type="range" id="zoom" min="0.4" max="3" step="0.01" value="1">
-      </label>
+      <h2>Arrange wood</h2>
+      <div class="row segmented" id="activePiece" style="display:none">
+        <button class="seg active" data-active="0">Piece 1</button>
+        <button class="seg" data-active="1">Piece 2</button>
+      </div>
       <label class="slider">Rotate
-        <input type="range" id="rotTex" min="-90" max="90" step="1" value="0">
+        <input type="range" id="pieceRot" min="-180" max="180" step="1" value="0">
+      </label>
+      <label class="slider">Zoom
+        <input type="range" id="pieceScale" min="0.3" max="3" step="0.01" value="1">
       </label>
       <div class="row">
-        <button id="btnResetTex" class="btn small">Reset</button>
-        <span class="hint">Tip: drag the preview to move the grain, scroll to zoom.</span>
+        <button id="btnFlipH" class="btn small">⇋ Flip H</button>
+        <button id="btnFlipV" class="btn small">⇅ Flip V</button>
+        <button id="btnResetPiece" class="btn small">Reset</button>
+      </div>
+      <div id="seamControls" style="display:none">
+        <label class="slider">Seam
+          <input type="range" id="seam" min="0.2" max="0.8" step="0.005" value="0.5">
+        </label>
+        <button id="btnBookmatch" class="btn small full">🪞 Bookmatch — mirror piece 1 → 2</button>
       </div>
     </section>
 
@@ -93,15 +131,6 @@
       <label class="slider">Gloss
         <input type="range" id="gloss" min="0" max="100" step="1" value="30">
       </label>
-    </section>
-
-    <section>
-      <h2>Display</h2>
-      <div class="row" id="overlayRow">
-        <label class="check"><input type="checkbox" id="chk_neck" checked> Neck</label>
-        <label class="check"><input type="checkbox" id="chk_guard" checked> Pickguard</label>
-        <label class="check"><input type="checkbox" id="chk_hardware" checked> Hardware</label>
-      </div>
       <div class="row bgRow">
         <span class="hint">Background:</span>
         <button class="bgDot active" data-bg="#262b33" style="background:#262b33" title="Dark"></button>
@@ -116,28 +145,26 @@
       <button id="btnDownload" class="btn primary">⬇ Download PNG</button>
     </section>
 
-  </div>
-
-  <!-- ============ preview column ============ -->
-  <div class="preview">
-    <div id="previewWrap">
-      <canvas id="previewCanvas"></canvas>
-      <div id="emptyHint">Upload a guitar photo to extract a custom shape</div>
-    </div>
     <section id="compareSection" style="display:none">
-      <h2>Comparison</h2>
+      <h2>Comparison <span class="muted" id="compareCount"></span></h2>
       <div id="snapshots"></div>
+      <button id="btnOpenAB" class="btn primary full">⤢ Open A/B viewer</button>
+      <p class="hint">In the A/B viewer press keys <b>1–9</b> to flip between saved previews on the big screen.</p>
     </section>
-  </div>
-</main>
 
-<!-- ============ custom-shape modal ============ -->
-<div id="maskModal">
+  </aside>
+</div>
+
+<!-- ============ custom-shape extraction modal ============ -->
+<div id="maskModal" class="modal">
   <div class="modalBox">
     <h2>Extract guitar shape</h2>
-    <p class="hint">The green area is the detected body. Adjust the tolerance until the
-       silhouette looks clean, then press “Use this shape”.</p>
-    <canvas id="maskCanvas"></canvas>
+    <p class="hint">Green = detected guitar. Tune the tolerance until it's clean, then drag the
+      <b style="color:#ff6b6b">red neck line</b> down to where the neck meets the body. Only the
+      part <b>below</b> the line gets the wood — the neck above it stays exactly as in your photo.</p>
+    <div class="maskCanvasWrap">
+      <canvas id="maskCanvas"></canvas>
+    </div>
     <label class="slider">Background tolerance
       <input type="range" id="tolerance" min="10" max="150" step="1" value="55">
     </label>
@@ -150,12 +177,20 @@
   </div>
 </div>
 
+<!-- ============ A/B viewer ============ -->
+<div id="abModal" class="modal">
+  <button id="abClose" class="abClose" title="Close (Esc)">×</button>
+  <div class="abStage"><img id="abBig" alt="selected preview"></div>
+  <div class="abLabel" id="abLabel"></div>
+  <div class="abStrip" id="abStrip"></div>
+  <p class="abHelp">Press <b>1–9</b> to switch · <b>Esc</b> to close</p>
+</div>
+
 <footer>
   <p>Built for luthiers and tinkerers · runs entirely in your browser ·
      <a href="https://github.com/stastyle/Guitar-Wood-Selector">source on GitHub</a></p>
 </footer>
 
-<script src="js/shapes.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
