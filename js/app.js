@@ -130,9 +130,13 @@ function rebuildOrientedWood() {
 
 function initPieces() {
   const w = state.wood.width, h = state.wood.height;
+  // Grain usually runs along the plank's long axis. Guitar tops read best with
+  // the grain running vertically, so default-rotate a landscape board 90°.
+  const defRot = w >= h ? Math.PI / 2 : 0;
   const mk = (fx) => ({
     rect: { cx: w * (0.5 + fx * 0.22), cy: h / 2, w: w * 0.34, h: h * 0.6, angle: 0 },
-    place: { rot: 0, scale: 1, dx: 0, dy: 0, flipH: false, flipV: false },
+    place: { rot: defRot, scale: 1, dx: 0, dy: 0, flipH: false, flipV: false },
+    defRot,
     cache: null,
   });
   state.pieces = [mk(-1), mk(1)];
@@ -607,9 +611,17 @@ function renderPreview() {
   comp.width = g.w; comp.height = g.h;
   const cctx = comp.getContext('2d');
 
+  const bb = g.bodyBBox || g.bbox;
+
+  // bare-body substrate so the silhouette stays visible where the board
+  // doesn't reach (zoomed out, or real scale with a board smaller than the body)
+  cctx.fillStyle = '#645a4c';
+  cctx.fillRect(0, 0, g.w, g.h);
+
   const pieces = activePieces();
-  const seamX = state.pieceCount > 1 ? state.seam * g.w : g.w;
+  const seamX = state.pieceCount > 1 ? bb.x + state.seam * bb.w : g.w;
   pieces.forEach((p, i) => {
+    clampPiece(i);
     cctx.save();
     if (state.pieceCount > 1) {
       cctx.beginPath();
@@ -617,11 +629,11 @@ function renderPreview() {
       else cctx.rect(seamX, 0, g.w - seamX, g.h);
       cctx.clip();
     }
-    drawPiece(cctx, i, g, seamX);
+    drawPiece(cctx, i);
     cctx.restore();
   });
 
-  applyFinish(cctx, g.bodyBBox || g.bbox);
+  applyFinish(cctx, bb);
 
   // keep the neck exactly as photographed (only the body gets wood)
   if (g.src && g.cutY > 0) {
@@ -652,50 +664,71 @@ function renderPreview() {
   }
 }
 
-function drawPiece(ctx, i, g, seamX) {
+// Geometry shared by the renderer, the pan clamp and the zoom handler.
+// `scale` is guitar-px per wood-px; a value where the (rotated) selection just
+// covers the region is the "fit". maxDx/maxDy is the slack the current zoom
+// leaves for panning — 0 when the piece exactly fits, so you can only pan when
+// zoom gives room, and never past the edges of the marked box.
+function pieceMetrics(i) {
+  const g = state.guitar;
+  const bb = g.bodyBBox || g.bbox;
   const p = state.pieces[i];
   const sel = pieceSelection(i);
-  const regionCx = state.pieceCount > 1 ? (i === 0 ? seamX / 2 : seamX + (g.w - seamX) / 2) : g.w / 2;
-  const regionW = state.pieceCount > 1 ? (i === 0 ? seamX : g.w - seamX) : g.w;
 
-  let base;
-  if (state.matchScale && state.guitar) {
-    base = woodMmPerPx() / guitarMmPerPx();          // guitar-px per wood-px, life size
-  } else {
-    base = Math.max(regionW / sel.width, g.h / sel.height) * 1.15; // cover the region
-  }
-  const s = base * p.place.scale;
+  let regionCx, regionW;
+  if (state.pieceCount > 1) {
+    const seamX = bb.x + state.seam * bb.w;
+    if (i === 0) { regionCx = (bb.x + seamX) / 2; regionW = seamX - bb.x; }
+    else { regionCx = (seamX + bb.x + bb.w) / 2; regionW = bb.x + bb.w - seamX; }
+  } else { regionCx = bb.x + bb.w / 2; regionW = bb.w; }
+  const regionCy = bb.y + bb.h / 2, regionH = bb.h;
 
-  // build a scaled + flipped tile, fill the region via pattern so there are no gaps
-  const tw = Math.max(1, Math.round(sel.width * s));
-  const th = Math.max(1, Math.round(sel.height * s));
-  const tile = document.createElement('canvas');
-  tile.width = tw; tile.height = th;
-  const tctx = tile.getContext('2d');
-  tctx.translate(tw / 2, th / 2);
-  tctx.scale(p.place.flipH ? -1 : 1, p.place.flipV ? -1 : 1);
-  tctx.drawImage(sel, -tw / 2, -th / 2, tw, th);
-  const pat = ctx.createPattern(tile, 'repeat');
+  const c = Math.abs(Math.cos(p.place.rot)), s = Math.abs(Math.sin(p.place.rot));
+  const aabbW = sel.width * c + sel.height * s;   // footprint of the unscaled, rotated box
+  const aabbH = sel.width * s + sel.height * c;
 
+  const fit = Math.max(regionW / aabbW, regionH / aabbH);
+  const base = (state.matchScale && state.guitar) ? woodMmPerPx() / guitarMmPerPx() : fit;
+  const scale = base * p.place.scale;
+
+  const rotW = aabbW * scale, rotH = aabbH * scale;
+  const maxDx = Math.abs(rotW - regionW) / 2;
+  const maxDy = Math.abs(rotH - regionH) / 2;
+  return { sel, regionCx, regionCy, scale, maxDx, maxDy };
+}
+
+function clampPiece(i) {
+  if (!state.guitar) return;
+  const m = pieceMetrics(i), pl = state.pieces[i].place;
+  pl.dx = clamp(pl.dx, -m.maxDx, m.maxDx);
+  pl.dy = clamp(pl.dy, -m.maxDy, m.maxDy);
+}
+
+function drawPiece(ctx, i) {
+  const p = state.pieces[i];
+  const m = pieceMetrics(i);
+  const dw = m.sel.width * m.scale, dh = m.sel.height * m.scale;
   ctx.save();
-  ctx.translate(regionCx + p.place.dx, g.h / 2 + p.place.dy);
+  ctx.translate(m.regionCx + p.place.dx, m.regionCy + p.place.dy);
   ctx.rotate(p.place.rot);
-  ctx.fillStyle = pat;
-  const R = Math.hypot(g.w, g.h);
-  ctx.fillRect(-R, -R, R * 2, R * 2);
+  ctx.scale(p.place.flipH ? -1 : 1, p.place.flipV ? -1 : 1);
+  ctx.drawImage(m.sel, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
 
 function applyFinish(ctx, bb) {
   const f = FINISHES[state.finish];
   const cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
+  // source-atop keeps the finish on the wood only — never on gaps the board
+  // doesn't cover (e.g. at real-world scale with a small board)
   if (f.tint) {
-    ctx.save(); ctx.globalCompositeOperation = 'multiply';
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop';
     ctx.fillStyle = f.tint; ctx.fillRect(bb.x - 80, bb.y - 80, bb.w + 160, bb.h + 160);
     ctx.restore();
   }
   if (f.burst) {
     ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
     ctx.translate(cx, cy); ctx.scale(1, bb.h / bb.w);
     const g = ctx.createRadialGradient(0, 0, bb.w * 0.24, 0, 0, bb.w * 0.62);
     g.addColorStop(0, `rgba(${f.burst},0)`);
@@ -708,7 +741,7 @@ function applyFinish(ctx, bb) {
   }
   const gl = state.gloss / 100;
   if (gl > 0.01) {
-    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop';
     const g = ctx.createLinearGradient(bb.x, bb.y, bb.x + bb.w, bb.y + bb.h * 0.9);
     g.addColorStop(0, `rgba(255,255,255,${0.22 * gl})`);
     g.addColorStop(0.28, `rgba(255,255,255,${0.05 * gl})`);
@@ -734,9 +767,9 @@ function bindPreview() {
   cv.addEventListener('pointerdown', (e) => {
     if (!state.guitar) return;
     e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    const m = toMask(e), g = state.guitar;
+    const m = toMask(e), g = state.guitar, bb = g.bodyBBox || g.bbox;
     if (state.pieceCount > 1) {
-      const seamX = state.seam * g.w;
+      const seamX = bb.x + state.seam * bb.w;
       if (Math.abs(m.x - seamX) < 16 / view.k) { mode = 'seam'; start = m; return; }
       setActive(m.x < seamX ? 0 : 1);
     }
@@ -745,14 +778,15 @@ function bindPreview() {
   });
   cv.addEventListener('pointermove', (e) => {
     if (!mode) return;
-    const m = toMask(e), g = state.guitar;
+    const m = toMask(e), g = state.guitar, bb = g.bodyBBox || g.bbox;
     if (mode === 'seam') {
-      state.seam = clamp(m.x / g.w, 0.2, 0.8);
+      state.seam = clamp((m.x - bb.x) / bb.w, 0.15, 0.85);
       els.seam.value = state.seam;
     } else {
       const p = state.pieces[state.active].place;
-      p.dx = pieceStart.dx + (m.x - start.x);
-      p.dy = pieceStart.dy + (m.y - start.y);
+      const mm = pieceMetrics(state.active);
+      p.dx = clamp(pieceStart.dx + (m.x - start.x), -mm.maxDx, mm.maxDx);
+      p.dy = clamp(pieceStart.dy + (m.y - start.y), -mm.maxDy, mm.maxDy);
     }
     renderThrottled();
   });
@@ -763,8 +797,9 @@ function bindPreview() {
     if (!state.guitar) return;
     e.preventDefault();
     const p = state.pieces[state.active].place;
-    p.scale = clamp(p.scale * (e.deltaY < 0 ? 1.07 : 0.93), 0.3, 3);
+    p.scale = clamp(p.scale * (e.deltaY < 0 ? 1.07 : 0.93), 0.1, 4);
     els.pieceScale.value = p.scale;
+    clampPiece(state.active);
     renderThrottled();
   }, { passive: false });
 }
@@ -800,12 +835,13 @@ function bindControls() {
   $('btnDemoGuitar2').addEventListener('click', makeSampleGuitar);
 
   // arrange
-  els.pieceRot.addEventListener('input', () => { state.pieces[state.active].place.rot = Number(els.pieceRot.value) * Math.PI / 180; renderThrottled(); });
-  els.pieceScale.addEventListener('input', () => { state.pieces[state.active].place.scale = Number(els.pieceScale.value); renderThrottled(); });
+  els.pieceRot.addEventListener('input', () => { state.pieces[state.active].place.rot = Number(els.pieceRot.value) * Math.PI / 180; clampPiece(state.active); renderThrottled(); });
+  els.pieceScale.addEventListener('input', () => { state.pieces[state.active].place.scale = Number(els.pieceScale.value); clampPiece(state.active); renderThrottled(); });
   $('btnFlipH').addEventListener('click', () => { const p = state.pieces[state.active].place; p.flipH = !p.flipH; renderPreview(); });
   $('btnFlipV').addEventListener('click', () => { const p = state.pieces[state.active].place; p.flipV = !p.flipV; renderPreview(); });
   $('btnResetPiece').addEventListener('click', () => {
-    state.pieces[state.active].place = { rot: 0, scale: 1, dx: 0, dy: 0, flipH: false, flipV: false };
+    const pc = state.pieces[state.active];
+    pc.place = { rot: pc.defRot || 0, scale: 1, dx: 0, dy: 0, flipH: false, flipV: false };
     syncPieceSliders(); renderPreview();
   });
   els.seam.addEventListener('input', () => { state.seam = Number(els.seam.value); renderThrottled(); });
@@ -814,7 +850,16 @@ function bindControls() {
   // scale
   els.bodyWidth.addEventListener('input', () => { state.bodyWidthMm = Number(els.bodyWidth.value) || 330; updateScaleReadout(); if (state.matchScale) renderPreview(); });
   els.boardWidth.addEventListener('input', () => { state.boardWidthMm = Number(els.boardWidth.value) || 180; updateScaleReadout(); if (state.matchScale) renderPreview(); });
-  els.matchScale.addEventListener('change', (e) => { state.matchScale = e.target.checked; updateScaleReadout(); renderPreview(); });
+  els.matchScale.addEventListener('change', (e) => {
+    state.matchScale = e.target.checked;
+    if (state.matchScale) {
+      // show true life-size straight away
+      state.pieces.forEach((p) => { p.place.scale = 1; p.place.dx = 0; p.place.dy = 0; });
+      syncPieceSliders();
+    }
+    updateScaleReadout();
+    renderPreview();
+  });
 
   // finish
   const chips = $('finishChips');
