@@ -11,17 +11,18 @@ never leave your device.
 
 ## How it works
 
-1. **Wood photo** — upload a board (or use the built-in demo plank) and rotate
-   it. Drag a box over the grain you want. In **2-piece** mode you place two
-   boxes and arrange them independently.
+1. **Wood photo** — upload a board (or use the bundled **sample board**) and
+   rotate it. Drag a box over the grain you want. In **2-piece** mode you place
+   two boxes and arrange them independently.
 2. **Real-world scale** — enter your guitar's body width (electric bodies are
    ~330 mm) and the real width of the board in the photo. Tick **Match
    real-world scale** and the grain is sized true-to-life on the body.
-3. **Your guitar** — photograph the body straight-on, neck up, on a plain
-   contrasting background. The app removes the background (adjustable tolerance)
-   and you drag a **neck line** to where the neck meets the body, so the neck
-   isn't treated as part of the body. A neutral **sample body** is included if
-   you just want to experiment.
+3. **Your guitar** — photograph the whole guitar straight-on, neck up, on a
+   plain contrasting background. The app removes the background (adjustable
+   tolerance) and you drag a **neck line** to where the neck meets the body.
+   Only the part **below** the line is re-skinned with wood — the neck above it
+   stays exactly as in your photo, so you see the real neck on the new body. A
+   neutral **sample body** is included if you just want to experiment.
 4. **Arrange** — move (drag on the body), rotate, zoom (scroll) and flip each
    wood piece horizontally or vertically. In 2-piece mode the body is split at a
    draggable centre **seam**; the **Bookmatch** button mirrors piece 1 into

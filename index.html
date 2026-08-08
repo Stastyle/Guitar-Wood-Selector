@@ -27,7 +27,7 @@
       <h2><span class="step">1</span> Wood photo</h2>
       <div class="row">
         <button id="btnUpload" class="btn primary">Upload photo</button>
-        <button id="btnDemo" class="btn">Demo wood</button>
+        <button id="btnDemo" class="btn">Sample board</button>
         <span class="spacer"></span>
         <button id="btnRotL" class="btn icon" title="Rotate photo 90° left">⟲</button>
         <button id="btnRotR" class="btn icon" title="Rotate photo 90° right">⟳</button>
@@ -95,8 +95,9 @@
         <canvas id="guitarThumb"></canvas>
         <span class="hint" id="guitarDims"></span>
       </div>
-      <p class="hint">Shoot the body straight-on, neck pointing up, against a plain contrasting
-        background. You'll mark where the neck starts so it isn't treated as body.</p>
+      <p class="hint">Shoot the whole guitar straight-on, neck pointing up, against a plain
+        contrasting background. You'll mark where the neck starts — the neck stays as photographed,
+        only the body is re-skinned with wood.</p>
     </section>
 
     <section>
@@ -158,9 +159,9 @@
 <div id="maskModal" class="modal">
   <div class="modalBox">
     <h2>Extract guitar shape</h2>
-    <p class="hint">Green = detected body. Tune the tolerance until it's clean, then drag the
-      <b style="color:#ff6b6b">red neck line</b> down to where the neck meets the body — everything
-      above it is dropped.</p>
+    <p class="hint">Green = detected guitar. Tune the tolerance until it's clean, then drag the
+      <b style="color:#ff6b6b">red neck line</b> down to where the neck meets the body. Only the
+      part <b>below</b> the line gets the wood — the neck above it stays exactly as in your photo.</p>
     <div class="maskCanvasWrap">
       <canvas id="maskCanvas"></canvas>
     </div>

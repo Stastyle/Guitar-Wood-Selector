@@ -76,12 +76,28 @@ window.addEventListener('DOMContentLoaded', () => {
 /* ================= wood loading ================= */
 
 function loadDemoWood() {
-  state.woodOriginal = null;
-  state.woodQuarterTurns = 0;
-  state.wood = makeDemoWood(1600, 900);
-  initPieces();
-  drawWoodCanvas();
-  renderPreview();
+  // load the bundled sample board; fall back to procedural wood if unavailable
+  const img = new Image();
+  img.onload = () => {
+    state.woodOriginal = null;
+    state.woodQuarterTurns = 0;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    state.wood = c;
+    initPieces();
+    drawWoodCanvas();
+    renderPreview();
+  };
+  img.onerror = () => {
+    state.woodOriginal = null;
+    state.woodQuarterTurns = 0;
+    state.wood = makeDemoWood(1600, 900);
+    initPieces();
+    drawWoodCanvas();
+    renderPreview();
+  };
+  img.src = 'assets/sample-wood.jpg';
 }
 
 function setWoodImage(img) {
@@ -412,8 +428,13 @@ function drawMaskPreview() {
   ctx.drawImage(tint, 0, 0);
 
   if (cutY > 0) {
-    ctx.fillStyle = 'rgba(255,60,60,0.28)';
+    // neck zone: kept as-is from the photo (only body below gets wood)
+    ctx.fillStyle = 'rgba(74,144,217,0.22)';
     ctx.fillRect(0, 0, w, cutY);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('neck — kept as photo', w / 2, Math.max(16, cutY - 8));
   }
   ctx.strokeStyle = '#ff6b6b';
   ctx.lineWidth = 3; ctx.setLineDash([9, 7]);
@@ -435,13 +456,26 @@ function bindMaskCut() {
   cv.onpointerup = () => { drag = false; };
 }
 
+function tightBBox(ctx, w, h, minY) {
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = minY || 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (d[(y * w + x) * 4 + 3] > 20) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+  if (x1 < x0) return null;
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
 function acceptMask() {
   if (!maskWork || !maskWork.mask) return;
-  const { mask, w, h, cutY } = maskWork;
+  const { mask, src, w, h, cutY } = maskWork;
   const mctx = mask.getContext('2d');
-  if (cutY > 0) mctx.clearRect(0, 0, w, cutY); // drop the neck
   const d = mctx.getImageData(0, 0, w, h).data;
 
+  // crop to the full guitar (body + neck — the neck is kept, not dropped)
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
@@ -454,22 +488,24 @@ function acceptMask() {
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
   x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
   const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+
+  // feathered mask crop
   const c = document.createElement('canvas');
   c.width = cw; c.height = ch;
   const cctx = c.getContext('2d');
   cctx.filter = 'blur(0.6px)';
   cctx.drawImage(mask, -x0, -y0);
 
-  // tight bbox of the widest extent, in mask-crop space
-  const cd = c.getContext('2d').getImageData(0, 0, cw, ch).data;
-  let bx0 = cw, bx1 = 0, by0 = ch, by1 = 0;
-  for (let y = 0; y < ch; y++)
-    for (let x = 0; x < cw; x++)
-      if (cd[(y * cw + x) * 4 + 3] > 20) {
-        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
-        if (y < by0) by0 = y; if (y > by1) by1 = y;
-      }
-  state.guitar = { canvas: c, w: cw, h: ch, bbox: { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 } };
+  // original photo, cropped to the same region (used for the neck)
+  const sc = document.createElement('canvas');
+  sc.width = cw; sc.height = ch;
+  sc.getContext('2d').drawImage(src, -x0, -y0);
+
+  const cutYc = Math.max(0, cutY - y0);
+  const bbox = tightBBox(c.getContext('2d'), cw, ch, 0);
+  const bodyBBox = (cutYc > 0 ? tightBBox(c.getContext('2d'), cw, ch, cutYc) : null) || bbox;
+
+  state.guitar = { canvas: c, src: sc, w: cw, h: ch, bbox, bodyBBox, cutY: cutYc };
   showGuitarThumb();
   updateScaleReadout();
   closeMaskModal();
@@ -485,7 +521,11 @@ function showGuitarThumb() {
   t.width = Math.round(g.w * k); t.height = Math.round(g.h * k);
   const ctx = t.getContext('2d');
   ctx.clearRect(0, 0, t.width, t.height);
+  // show the actual guitar (photo where available) clipped to its silhouette
+  ctx.drawImage(g.src || g.canvas, 0, 0, t.width, t.height);
+  ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(g.canvas, 0, 0, t.width, t.height);
+  ctx.globalCompositeOperation = 'source-over';
   updateScaleReadout();
 }
 
@@ -507,7 +547,8 @@ function makeSampleGuitar() {
   let x0 = w, x1 = 0, y0 = h, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
     if (d[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  state.guitar = { canvas: c, w, h, bbox: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+  const bbox = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  state.guitar = { canvas: c, src: null, w, h, bbox, bodyBBox: bbox, cutY: 0 };
   showGuitarThumb();
   renderPreview();
 }
@@ -516,7 +557,7 @@ function makeSampleGuitar() {
 
 function guitarMmPerPx() {
   if (!state.guitar) return null;
-  return state.bodyWidthMm / state.guitar.bbox.w;
+  return state.bodyWidthMm / (state.guitar.bodyBBox || state.guitar.bbox).w;
 }
 function woodMmPerPx() {
   return state.boardWidthMm / state.wood.width;
@@ -524,11 +565,14 @@ function woodMmPerPx() {
 function updateScaleReadout() {
   const g = state.guitar;
   if (!g) { els.scaleReadout.textContent = 'Extract a guitar first, then set both measurements to enable real scale.'; return; }
+  const bb = g.bodyBBox || g.bbox;
   const gpp = guitarMmPerPx();
-  const bodyMmW = (g.bbox.w * gpp / 10).toFixed(1);
-  const bodyMmH = (g.bbox.h * gpp / 10).toFixed(1);
+  const bodyMmW = (bb.w * gpp / 10).toFixed(1);
+  const bodyMmH = (bb.h * gpp / 10).toFixed(1);
   const grain = state.matchScale ? ' · grain locked to life-size' : '';
-  els.scaleReadout.textContent = `Body ≈ ${bodyMmW} × ${bodyMmH} cm${grain}.`;
+  const txt = `Body ≈ ${bodyMmW} × ${bodyMmH} cm${grain}.`;
+  els.scaleReadout.textContent = txt;
+  if (els.guitarDims) els.guitarDims.textContent = `Body ≈ ${bodyMmW} × ${bodyMmH} cm`;
 }
 
 /* ================= preview rendering ================= */
@@ -577,7 +621,15 @@ function renderPreview() {
     cctx.restore();
   });
 
-  applyFinish(cctx, g.bbox);
+  applyFinish(cctx, g.bodyBBox || g.bbox);
+
+  // keep the neck exactly as photographed (only the body gets wood)
+  if (g.src && g.cutY > 0) {
+    cctx.save();
+    cctx.beginPath(); cctx.rect(0, 0, g.w, g.cutY); cctx.clip();
+    cctx.drawImage(g.src, 0, 0);
+    cctx.restore();
+  }
 
   cctx.globalCompositeOperation = 'destination-in';
   cctx.drawImage(g.canvas, 0, 0);
