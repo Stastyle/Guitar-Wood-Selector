@@ -2,6 +2,8 @@
 
 See how a piece of wood will look on **your** guitar — before you cut it.
 
+**[Open the app](https://stastyle.github.io/Guitar-Wood-Selector/)**
+
 Extract your guitar's outline from a photo, pick the section of a board you like,
 and see it fitted to the body, optionally at **real-world scale** so the grain is
 sized exactly as it would appear on the finished instrument.
@@ -45,14 +47,12 @@ python3 -m http.server 8000
 
 (Or just open `index.html` in a browser.)
 
-## Deploy to GitHub Pages
+## Hosting
 
-1. Push this repository to GitHub.
-2. **Settings → Pages → Build and deployment → Deploy from a branch.**
-3. Pick your branch and the **/ (root)** folder, and save.
-4. The app goes live at `https://<user>.github.io/<repo>/` within a minute.
-
-No build pipeline or Actions workflow is needed.
+The live version is served by GitHub Pages straight from this repository, with no build
+pipeline or Actions workflow. To host your own copy, fork the repository and turn on
+**Settings → Pages → Deploy from a branch** with the **/ (root)** folder, or put the
+files on any static host.
 
 ## Tips
 
